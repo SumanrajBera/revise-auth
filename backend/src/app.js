@@ -6,7 +6,7 @@ if (process.env.NODE_ENV !== "production") {
 
 import express from 'express'
 import cookieParser from 'cookie-parser'
-import authRouter from './routes/auth.route';
+import authRouter from './routes/auth.route.js';
 
 export const app = express()
 
