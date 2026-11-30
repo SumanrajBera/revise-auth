@@ -1,5 +1,5 @@
 import mongoose from 'mongoose'
-import bcrypt from 'bcryptjs'
+import bcrypt from 'bcrypt'
 
 const userSchema = new mongoose.Schema({
     username: {
@@ -25,8 +25,4 @@ userSchema.pre("save", async function () {
     this.password = await bcrypt.hash(this.password, 10)
 })
 
-userSchema.methods.comparePassword = function (userPassword) {
-    return bcrypt.compare(userPassword, this.password)
-}
-
-export const userModel = mongoose.model("User", userSchema)
+const userModel = mongoose.model("User", userSchema)
