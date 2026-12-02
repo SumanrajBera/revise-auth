@@ -1,6 +1,8 @@
 import { userModel } from '../models/user.model.js'
 import bcrypt from "bcrypt"
 import { generateAccessToken, generateRefreshToken } from '../utils/tokenGenerator.js'
+import { sessionModel } from '../models/session.model.js'
+import { generateTime } from '../utils/timeGenerator.js'
 
 export const signupController = async (req, res) => {
     try {
@@ -47,6 +49,9 @@ export const loginController = async (req, res) => {
 
         const accessToken = generateAccessToken(user._id)
         const refreshToken = generateRefreshToken(user._id)
+
+        await sessionModel.deleteOne({ userID: user._id })
+        await sessionModel.create({ userID: user._id, refreshToken, expiresAt: new Date(generateTime()) })
 
         res.cookie("accessToken", accessToken, {
             httpOnly: true,
