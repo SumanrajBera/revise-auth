@@ -3,6 +3,7 @@ import bcrypt from "bcrypt"
 import { generateAccessToken, generateRefreshToken } from '../utils/tokenGenerator.js'
 import { sessionModel } from '../models/session.model.js'
 import { generateTime } from '../utils/timeGenerator.js'
+import jwt from 'jsonwebtoken'
 
 export const signupController = async (req, res) => {
     try {
@@ -70,5 +71,67 @@ export const loginController = async (req, res) => {
         return res.status(200).json({ message: "Log in successful" })
     } catch (err) {
         console.error(err)
+    }
+}
+
+export const getMeController = async (req, res) => {
+
+}
+
+export const refreshTokenController = async (req, res) => {
+    const refreshToken = req.cookies.refreshToken
+
+    if (!refreshToken) return res.status(401).json({ message: "Token expired. Please! Login again." })
+
+    try {
+        const decoded = jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET)
+
+        const session = await sessionModel.findOne({ userID: decoded.userID })
+
+        if (!session) return res.status(401).json({ message: "Session expired. Please login again" })
+
+        const tokenIsValid = await bcrypt.compare(refreshToken, session.refreshToken)
+
+        if (!tokenIsValid) return res.status(401).json({ message: "Token is invalid. Please login again" })
+
+        const accessToken = generateAccessToken(session.userID)
+        const newRefreshToken = generateRefreshToken(session.userID)
+
+        const hashedToken = await bcrypt.hash(newRefreshToken, 10)
+
+        const updatedSession = await sessionModel.findOneAndUpdate(
+            {
+                _id: session._id,
+                refreshToken: session.refreshToken
+            },
+            {
+                refreshToken: hashedToken,
+                expiresAt: new Date(generateTime())
+            }
+        )
+
+        if (!updatedSession) {
+            return res.status(401).json({ message: "Session already rotated" })
+        }
+
+        res.cookie("accessToken", accessToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            maxAge: 15 * 60 * 1000
+        })
+
+        res.cookie("refreshToken", newRefreshToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            maxAge: 7 * 24 * 60 * 60 * 1000
+        })
+
+        return res.sendStatus(204)
+
+    } catch (err) {
+        console.error(err)
+        return res.status(401).json({ message: "Please! Login Again" })
     }
 }
